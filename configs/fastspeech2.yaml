@@ -1,0 +1,293 @@
+# FastSpeech 2 Configuration for Punjabi TTS
+# Optimized for mobile deployment
+
+run_name: "fastspeech2_punjabi_mobile"
+run_description: "FastSpeech 2 model for Punjabi, optimized for mobile devices"
+
+# Model Architecture
+model:
+  name: "fastspeech2"
+
+  # Encoder
+  encoder:
+    hidden_size: 256       # Reduced from 512 for mobile
+    num_layers: 4          # Reduced from 6 for mobile
+    num_attention_heads: 2
+    attention_head_size: 128
+    ffn_hidden_size: 1024
+    ffn_kernel_size: 9
+    dropout: 0.2
+    postnet_dropout: 0.5
+
+  # Decoder
+  decoder:
+    hidden_size: 256       # Reduced from 512 for mobile
+    num_layers: 4          # Reduced from 6 for mobile
+    num_attention_heads: 2
+    attention_head_size: 128
+    ffn_hidden_size: 1024
+    ffn_kernel_size: 9
+    dropout: 0.2
+    postnet_dropout: 0.5
+
+  # Variance Adaptor
+  variance_adaptor:
+    # Duration predictor
+    duration_predictor:
+      hidden_size: 256
+      num_layers: 2
+      kernel_size: 3
+      dropout: 0.5
+
+    # Pitch predictor
+    pitch_predictor:
+      hidden_size: 256
+      num_layers: 5
+      kernel_size: 5
+      dropout: 0.5
+      use_continuous_pitch: true
+
+    # Energy predictor
+    energy_predictor:
+      hidden_size: 256
+      num_layers: 2
+      kernel_size: 3
+      dropout: 0.5
+
+  # PostNet
+  postnet:
+    num_layers: 5
+    hidden_size: 512
+    kernel_size: 5
+    dropout: 0.5
+
+  # Embeddings
+  embeddings:
+    phoneme_embedding_size: 256
+    speaker_embedding_size: 0  # Set to 256 for multi-speaker
+
+# Audio Configuration
+audio:
+  sample_rate: 22050
+  hop_length: 256
+  win_length: 1024
+  n_fft: 1024
+  n_mels: 80
+  mel_fmin: 0
+  mel_fmax: 8000
+  trim_silence: true
+  normalize: true
+
+# Phoneme Configuration
+phonemes:
+  language: "pa"  # Punjabi
+  # Define your Punjabi phoneme set here
+  # This should match your pronunciation dictionary
+  pad: "_"
+  eos: "~"
+  bos: "^"
+
+  # Punjabi phoneme list (customize based on your phoneme set)
+  phoneme_list:
+    # Vowels
+    - "ə"
+    - "a"
+    - "aː"
+    - "ɪ"
+    - "i"
+    - "iː"
+    - "ʊ"
+    - "u"
+    - "uː"
+    - "e"
+    - "eː"
+    - "ɛ"
+    - "ɛː"
+    - "o"
+    - "oː"
+    - "ɔ"
+    - "ɔː"
+
+    # Consonants
+    - "p"
+    - "pʰ"
+    - "b"
+    - "bʰ"
+    - "m"
+    - "f"
+    - "v"
+    - "w"
+    - "t"
+    - "tʰ"
+    - "d"
+    - "dʰ"
+    - "n"
+    - "r"
+    - "ɾ"
+    - "l"
+    - "ʈ"
+    - "ʈʰ"
+    - "ɖ"
+    - "ɖʰ"
+    - "ɳ"
+    - "ɽ"
+    - "c"
+    - "cʰ"
+    - "ɟ"
+    - "ɟʰ"
+    - "ɲ"
+    - "j"
+    - "k"
+    - "kʰ"
+    - "ɡ"
+    - "ɡʰ"
+    - "ŋ"
+    - "s"
+    - "z"
+    - "ʃ"
+    - "x"
+    - "ɣ"
+    - "h"
+    - "ɦ"
+
+    # Special
+    - "SIL"  # Silence
+    - "SP"   # Short pause
+
+# Dataset
+dataset:
+  name: "punjabi_tts"
+  metadata_file: "data/metadata/normalized.csv"
+  audio_dir: "data/processed"
+  alignment_dir: "data/alignments"
+
+  # Column names in metadata
+  filename_column: "filename"
+  text_column: "normalized_text"
+  speaker_column: null  # Set if multi-speaker
+
+  # Data split
+  train_split: 0.8
+  val_split: 0.1
+  test_split: 0.1
+  random_seed: 42
+
+  # Batch settings
+  batch_size: 32
+  num_workers: 4
+  pin_memory: true
+
+# Training Configuration
+training:
+  # Optimizer
+  optimizer: "AdamW"
+  learning_rate: 0.0001
+  weight_decay: 0.01
+  betas: [0.9, 0.98]
+  eps: 1.0e-9
+
+  # Learning rate scheduler
+  scheduler: "noam"
+  warmup_steps: 4000
+
+  # Training steps
+  max_epochs: 300
+  max_steps: 200000
+  eval_interval: 1000
+  save_interval: 5000
+  log_interval: 100
+
+  # Gradient
+  grad_clip_thresh: 1.0
+  grad_accumulation_steps: 1
+
+  # Mixed precision training
+  use_amp: true  # Automatic Mixed Precision
+
+  # Multi-GPU
+  num_gpus: 1
+  distributed: false
+
+# Loss Configuration
+loss:
+  # Loss weights
+  mel_loss_weight: 1.0
+  postnet_mel_loss_weight: 1.0
+  duration_loss_weight: 0.1
+  pitch_loss_weight: 0.1
+  energy_loss_weight: 0.1
+
+  # Loss types
+  mel_loss: "mae"  # Options: "mse", "mae"
+  duration_loss: "mse"
+  pitch_loss: "mse"
+  energy_loss: "mse"
+
+# Validation
+validation:
+  # Validation batch size
+  batch_size: 16
+
+  # Metrics to track
+  track_metrics:
+    - "mel_loss"
+    - "duration_loss"
+    - "pitch_loss"
+    - "energy_loss"
+    - "total_loss"
+
+  # Generate audio during validation
+  generate_samples: true
+  num_samples: 5
+
+# Checkpointing
+checkpointing:
+  save_dir: "models/checkpoints/fastspeech2"
+  keep_top_k: 5
+  monitor_metric: "val_total_loss"
+  monitor_mode: "min"  # "min" or "max"
+
+  # Resume from checkpoint
+  resume_from_checkpoint: null  # Path to checkpoint or null
+
+# Inference
+inference:
+  # Default inference parameters
+  duration_scale: 1.0  # Speed control
+  pitch_scale: 1.0     # Pitch control
+  energy_scale: 1.0    # Energy control
+
+# Logging
+logging:
+  # TensorBoard
+  use_tensorboard: true
+  tensorboard_dir: "outputs/tensorboard/fastspeech2"
+
+  # Weights & Biases (wandb)
+  use_wandb: false
+  wandb_project: "punjabi_tts"
+  wandb_entity: null
+
+  # Console logging
+  log_level: "INFO"
+
+# Mobile Optimization
+mobile_optimization:
+  # Model compression techniques
+  enable_compression: true
+
+  # Pruning
+  pruning:
+    enabled: false
+    sparsity: 0.3
+    start_step: 50000
+    end_step: 100000
+
+  # Quantization-aware training
+  quantization_aware_training:
+    enabled: false
+    start_step: 100000
+
+# Reproducibility
+seed: 42
+deterministic: true

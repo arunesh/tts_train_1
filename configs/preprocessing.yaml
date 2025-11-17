@@ -1,0 +1,127 @@
+# Preprocessing Configuration for Punjabi TTS Pipeline
+# This file defines parameters for audio and text preprocessing
+
+# Audio Processing Parameters
+audio:
+  # Target sample rate (Hz)
+  sample_rate: 22050
+
+  # Audio format
+  format: "wav"
+  bit_depth: 16
+  channels: 1  # mono
+
+  # Normalization
+  target_loudness_db: -23.0  # Target LUFS/dB level
+  normalize_method: "peak"   # Options: "peak", "rms", "lufs"
+
+  # Silence removal
+  silence_threshold_db: -40.0
+  min_silence_duration: 0.3  # seconds
+
+  # Utterance splitting
+  max_utterance_length: 15.0  # seconds
+  min_utterance_length: 1.0   # seconds
+
+  # Quality filtering
+  min_snr_db: 20.0           # Minimum acceptable SNR
+  max_clipping_percent: 1.0  # Maximum acceptable clipping
+
+# Spectral Features
+spectral:
+  # FFT parameters
+  n_fft: 1024
+  win_length: 1024
+  hop_length: 256
+
+  # Mel spectrogram
+  n_mels: 80
+  mel_fmin: 0
+  mel_fmax: 8000
+
+  # Pitch (F0) extraction
+  f0_method: "dio"  # Options: "dio", "harvest", "crepe"
+  f0_min: 80.0
+  f0_max: 400.0
+
+  # Energy
+  use_energy: true
+
+# Text Processing Parameters
+text:
+  # Language
+  language: "pa"  # Punjabi
+  script: "Gurmukhi"
+
+  # Unicode normalization
+  unicode_normalization: "NFC"
+
+  # Text cleaning
+  lowercase: false  # Preserve case for Gurmukhi
+  remove_urls: true
+  remove_emails: true
+  remove_special_chars: false  # Keep Gurmukhi-specific characters
+
+  # Number expansion
+  expand_numbers: true
+  expand_dates: true
+  expand_times: true
+  expand_abbreviations: true
+
+  # Phoneme conversion
+  use_phonemes: true
+  phoneme_type: "custom"  # Options: "ipa", "custom", "grapheme"
+  phoneme_separator: " "
+
+# Data Split
+data_split:
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  random_seed: 42
+
+# Paths
+paths:
+  raw_audio_dir: "data/raw"
+  processed_audio_dir: "data/processed"
+  metadata_dir: "data/metadata"
+  alignments_dir: "data/alignments"
+
+# Forced Alignment
+alignment:
+  tool: "mfa"  # Montreal Forced Aligner
+  acoustic_model: "english_mfa"  # Change to Punjabi model when available
+  dictionary: "dictionaries/punjabi.dict"
+  num_jobs: 4
+
+# Data Augmentation (Optional - for training robustness)
+augmentation:
+  enabled: false
+
+  # Speed perturbation
+  speed_perturb:
+    enabled: true
+    min_speed: 0.9
+    max_speed: 1.1
+
+  # Pitch shift
+  pitch_shift:
+    enabled: true
+    min_semitones: -2
+    max_semitones: 2
+
+  # Add noise
+  add_noise:
+    enabled: false
+    snr_db_range: [15, 30]
+
+  # Volume perturbation
+  volume_perturb:
+    enabled: true
+    min_db: -3
+    max_db: 3
+
+# Logging
+logging:
+  level: "INFO"  # Options: "DEBUG", "INFO", "WARNING", "ERROR"
+  log_file: "preprocessing.log"

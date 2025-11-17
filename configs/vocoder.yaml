@@ -1,0 +1,287 @@
+# Multi-band MelGAN Vocoder Configuration for Punjabi TTS
+# Optimized for mobile deployment
+
+run_name: "mb_melgan_punjabi_mobile"
+run_description: "Multi-band MelGAN vocoder for Punjabi, optimized for mobile devices"
+
+# Model Architecture
+model:
+  name: "multiband_melgan"
+
+  # Generator
+  generator:
+    in_channels: 80  # Number of mel bins
+    out_channels: 4  # Number of sub-bands (multiband)
+    channels: 384    # Reduced from 512 for mobile
+    kernel_size: 7
+    dilation: 1
+    bias: true
+    nonlinear_activation: "LeakyReLU"
+    nonlinear_activation_params:
+      negative_slope: 0.2
+    pad: "ReflectionPad1d"
+    use_weight_norm: true
+
+    # Upsampling configuration
+    upsample_scales: [8, 8, 4]  # Must multiply to hop_length (256)
+    upsample_kernel_sizes: [16, 16, 8]
+
+    # Residual blocks
+    num_residual_blocks: 3
+    residual_block_kernel_sizes: [3, 5, 7]
+    residual_block_dilation_sizes:
+      - [1, 3, 5]
+      - [1, 3, 5]
+      - [1, 3, 5]
+
+    # Post-processing
+    use_final_nonlinear_activation: true
+
+  # Discriminator
+  discriminator:
+    # Multi-scale discriminator
+    scales: 3
+    downsample_scales: [4, 4, 4]
+
+    # Conv layers for each scale
+    num_layers: 4
+    channels: 128  # Reduced for mobile
+    max_channels: 512
+    kernel_sizes: [5, 3]
+    dilation: 1
+    bias: true
+    nonlinear_activation: "LeakyReLU"
+    nonlinear_activation_params:
+      negative_slope: 0.2
+    use_weight_norm: true
+
+  # PQMF (Pseudo Quadrature Mirror Filter) for multiband
+  pqmf:
+    subbands: 4
+    taps: 62
+    cutoff_ratio: 0.142
+    beta: 9.0
+
+# Audio Configuration
+audio:
+  sample_rate: 22050
+  hop_length: 256
+  win_length: 1024
+  n_fft: 1024
+  n_mels: 80
+  mel_fmin: 0
+  mel_fmax: 8000
+  trim_silence: true
+  normalize: true
+
+# Dataset
+dataset:
+  # Use same audio as acoustic model training
+  audio_dir: "data/processed"
+  metadata_file: "data/metadata/normalized.csv"
+
+  # For vocoder training, we can also use the predicted mels from acoustic model
+  use_predicted_mels: false
+  predicted_mels_dir: null
+
+  # Column names
+  filename_column: "filename"
+
+  # Data split
+  train_split: 0.8
+  val_split: 0.1
+  test_split: 0.1
+  random_seed: 42
+
+  # Audio segment for training
+  segment_size: 8192  # Samples (approx 0.37 seconds at 22050 Hz)
+
+  # Batch settings
+  batch_size: 16  # Smaller for vocoder
+  num_workers: 4
+  pin_memory: true
+  shuffle: true
+
+# Training Configuration
+training:
+  # Optimizer (separate for G and D)
+  generator_optimizer: "Adam"
+  discriminator_optimizer: "Adam"
+
+  generator_learning_rate: 0.0001
+  discriminator_learning_rate: 0.0001
+
+  generator_betas: [0.5, 0.9]
+  discriminator_betas: [0.5, 0.9]
+
+  weight_decay: 0.0
+  eps: 1.0e-8
+
+  # Learning rate scheduler
+  generator_scheduler: "StepLR"
+  discriminator_scheduler: "StepLR"
+  scheduler_step_size: 200000
+  scheduler_gamma: 0.5
+
+  # Training steps
+  max_epochs: 300
+  max_steps: 400000
+
+  # Discriminator training
+  discriminator_train_start_steps: 100000
+  train_discriminator_every: 1
+
+  # Intervals
+  eval_interval: 1000
+  save_interval: 10000
+  log_interval: 100
+
+  # Gradient
+  grad_clip_thresh: null  # No gradient clipping
+  grad_accumulation_steps: 1
+
+  # Mixed precision
+  use_amp: false  # AMP can be unstable for GANs
+
+  # Multi-GPU
+  num_gpus: 1
+  distributed: false
+
+# Loss Configuration
+loss:
+  # Generator losses
+  generator_adversarial_loss_weight: 1.0
+  generator_feature_matching_loss_weight: 10.0
+  generator_mel_loss_weight: 45.0
+
+  # Discriminator loss
+  discriminator_adversarial_loss_weight: 1.0
+
+  # Loss types
+  adversarial_loss_type: "hinge"  # Options: "hinge", "lsgan", "vanilla"
+  mel_loss_type: "l1"  # Options: "l1", "l2"
+
+  # Feature matching
+  use_feature_matching: true
+  num_feature_matching_layers: 3
+
+# Validation
+validation:
+  batch_size: 8
+
+  # Generate audio samples during validation
+  generate_samples: true
+  num_samples: 5
+
+  # Metrics to track
+  track_metrics:
+    - "generator_loss"
+    - "discriminator_loss"
+    - "mel_loss"
+    - "feature_matching_loss"
+
+# Checkpointing
+checkpointing:
+  save_dir: "models/checkpoints/vocoder"
+  keep_top_k: 5
+  monitor_metric: "val_mel_loss"
+  monitor_mode: "min"
+
+  # Resume from checkpoint
+  resume_from_checkpoint: null
+
+# Inference
+inference:
+  # Padding for inference
+  pad_length: 10  # Frames
+
+  # Batch inference
+  batch_size: 1
+
+# Logging
+logging:
+  # TensorBoard
+  use_tensorboard: true
+  tensorboard_dir: "outputs/tensorboard/vocoder"
+
+  # Weights & Biases
+  use_wandb: false
+  wandb_project: "punjabi_tts_vocoder"
+  wandb_entity: null
+
+  # Console logging
+  log_level: "INFO"
+
+  # Audio logging
+  log_audio_every: 1000
+  num_audio_samples: 5
+
+# Mobile Optimization
+mobile_optimization:
+  # Enable optimizations for mobile deployment
+  enable_compression: true
+
+  # Pruning
+  pruning:
+    enabled: false
+    sparsity: 0.3
+    start_step: 100000
+    end_step: 200000
+
+  # Quantization-aware training
+  quantization_aware_training:
+    enabled: false
+    start_step: 200000
+
+  # Knowledge distillation (train smaller student from larger teacher)
+  knowledge_distillation:
+    enabled: false
+    teacher_checkpoint: null
+    temperature: 1.0
+    alpha: 0.5  # Weight between distillation and original loss
+
+# Evaluation Metrics
+evaluation:
+  # Objective metrics
+  compute_pesq: false  # Requires pesq package
+  compute_stoi: false  # Requires pystoi package
+  compute_mcd: true    # Mel Cepstral Distortion
+  compute_f0_error: true
+
+  # Real-time factor (RTF)
+  measure_rtf: true
+
+# Data Augmentation (optional)
+augmentation:
+  enabled: false
+
+  # Random pitch shift
+  pitch_shift:
+    enabled: false
+    max_semitones: 2
+
+  # Random time stretch
+  time_stretch:
+    enabled: false
+    max_rate: 0.1
+
+# Reproducibility
+seed: 42
+deterministic: true
+
+# Advanced Settings
+advanced:
+  # Cache mel spectrograms to disk for faster training
+  cache_mels: true
+  cache_dir: "data/cache/mels"
+
+  # Use on-the-fly mel computation vs pre-computed
+  compute_mels_on_fly: false
+
+  # Multi-resolution STFT loss (optional, experimental)
+  use_multi_resolution_stft_loss: false
+  stft_loss_params:
+    fft_sizes: [1024, 2048, 512]
+    hop_sizes: [256, 512, 128]
+    win_lengths: [1024, 2048, 512]
+    window: "hann"
